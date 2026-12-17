@@ -38,6 +38,7 @@ app.add_middleware(
 )
 
 feedback_list = []
+analysis_records = []
 
 class FeedbackInput(BaseModel):
     text: str
@@ -325,6 +326,14 @@ async def analyze_feedback(data: dict):
             if key not in result:
                 raise ValueError(f"Groq response is missing: {key}")
 
+        analysis_records.append({
+            "feedback": feedback_text,
+            "sentiment": result["sentiment"].capitalize(),
+            "theme": result["theme"],
+            "summary": result["summary"],
+            "priority": result["priority"].capitalize()
+        })
+
         memory_status = "saved"
        
 
@@ -400,3 +409,38 @@ async def get_insights():
 
     except Exception as e:
         return {"error": str(e)}
+
+@app.get("/analytics")
+def get_analytics():
+    sentiment_counts = {
+        "Positive": 0,
+        "Negative": 0,
+        "Neutral": 0
+    }
+
+    theme_counts = {}
+    priority_counts = {
+        "High": 0,
+        "Medium": 0,
+        "Low": 0
+    }
+
+    for item in analysis_records:
+        sentiment = item["sentiment"]
+        theme = item["theme"]
+        priority = item["priority"]
+
+        if sentiment in sentiment_counts:
+            sentiment_counts[sentiment] += 1
+
+        theme_counts[theme] = theme_counts.get(theme, 0) + 1
+
+        if priority in priority_counts:
+            priority_counts[priority] += 1
+
+    return {
+        "total_feedback": len(analysis_records),
+        "sentiment_counts": sentiment_counts,
+        "theme_counts": theme_counts,
+        "priority_counts": priority_counts
+    }

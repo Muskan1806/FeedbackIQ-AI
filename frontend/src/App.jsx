@@ -1,5 +1,17 @@
 import { useEffect, useState } from "react";
 import "./App.css";
+import {
+  PieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Legend
+} from "recharts";
 
 const API = "http://127.0.0.1:8000";
 
@@ -11,19 +23,30 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [complaints, setComplaints] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
 
   async function loadDashboard() {
     setLoading(true);
     setError("");
 
     try {
-      const [memoryResponse, insightsResponse] = await Promise.all([
+      const [
+        memoryResponse,
+        insightsResponse,
+        complaintsResponse,
+        analyticsResponse
+      ] = await Promise.all([
         fetch(`${API}/memory`),
-        fetch(`${API}/insights`)
+        fetch(`${API}/insights`),
+        fetch(`${API}/recurring-complaints`),
+        fetch(`${API}/analytics`)
       ]);
 
       const memoryData = await memoryResponse.json();
       const insightsData = await insightsResponse.json();
+      const complaintsData = await complaintsResponse.json();
+      const analyticsData = await analyticsResponse.json();
 
       if (!memoryResponse.ok) {
         throw new Error("Could not load Hindsight memories.");
@@ -34,6 +57,8 @@ function App() {
       }
 
       setMemories(memoryData.memories || []);
+      setComplaints(complaintsData.complaints || []);
+      setAnalytics(analyticsData);
       setInsights(
         insightsData.error
           ? null
@@ -262,6 +287,123 @@ function App() {
               </p>
             )}
           </div>
+        </section>
+
+        <section className="panel memory-panel" id="analytics">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">FEEDBACK ANALYTICS</p>
+              <h2>Customer Feedback Overview</h2>
+            </div>
+          </div>
+
+          {!analytics ? (
+            <p className="muted">Analytics are not available yet.</p>
+          ) : (
+            <>
+              <h3>Total Feedback: {analytics.total_feedback ?? 0}</h3>
+
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                gap: "24px",
+                marginTop: "20px"
+              }}>
+                <div className="panel">
+                  <h3>Sentiment Distribution</h3>
+                  <ResponsiveContainer width="100%" height={260}>
+                    <PieChart>
+                      <Pie
+                        data={Object.entries(analytics.sentiment_counts || {}).map(
+                          ([name, value]) => ({ name, value })
+                        )}
+                        dataKey="value"
+                        nameKey="name"
+                        outerRadius={85}
+                        label
+                      >
+                        {Object.keys(analytics.sentiment_counts || {}).map(
+                          (name, index) => (
+                            <Cell
+                              key={name}
+                              fill={["#16a34a", "#ef4444", "#64748b"][index % 3]}
+                            />
+                          )
+                        )}
+                      </Pie>
+                      <Tooltip />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="panel">
+                  <h3>Feedback Themes</h3>
+                  <ResponsiveContainer width="100%" height={260}>
+                    <BarChart
+                     data={Object.entries(analytics.theme_counts || {}).map(
+                       ([name, value]) => ({ name, value })
+                     )}
+                    >
+                     <XAxis dataKey="name" />
+                     <YAxis allowDecimals={false} />
+                     <Tooltip />
+                     <Bar dataKey="value" fill="#6554d9" />
+                   </BarChart>
+                 </ResponsiveContainer>
+               </div>
+
+               <div className="panel">
+                 <h3>Priority Distribution</h3>
+                 <ResponsiveContainer width="100%" height={260}>
+                   <BarChart
+                     data={Object.entries(analytics.priority_counts || {}).map(
+                       ([name, value]) => ({ name, value })
+                     )}
+                   >
+                     <XAxis dataKey="name" />
+                     <YAxis allowDecimals={false} />
+                     <Tooltip />
+                     <Bar dataKey="value" fill="#e89b45" />
+                   </BarChart>
+                 </ResponsiveContainer>
+               </div>
+             </div>
+           </>
+         )}
+        </section>
+
+        <section className="panel memory-panel" id="complaints">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">HINDSIGHT PATTERN DETECTION</p>
+              <h2>Recurring Customer Complaints</h2>
+            </div>
+            <span className="memory-count">
+              {complaints.length} issues detected
+            </span>
+          </div>
+
+          {complaints.length === 0 ? (
+            <p className="muted">No recurring complaints detected yet.</p>
+          ) : (
+            <div className="memory-list">
+              {complaints.map((item, index) => (
+                <article className="memory-item" key={index}>
+                  <div>
+                    <h3>{item.issue}</h3>
+                    <p>
+                      Matching memories: {item.matching_memories}
+                    </p>
+                    <p>{item.recommendation}</p>
+                  </div>
+                  <span className="saved-label">
+                    {item.severity} Priority
+                  </span>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="panel memory-panel" id="memory">
